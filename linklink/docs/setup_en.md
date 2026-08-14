@@ -53,7 +53,7 @@ connections, but not between sessions.
 Goaling
 -------
 
-The LinkLink Client will goal automatically when all locations has been
+The LinkLink Client will goal automatically when all locations have been
 unlocked.
 
 However, when playing with minimal accessibility, there is a possibility that
@@ -138,7 +138,7 @@ LinkLink:
 #### `link_link_data` root
 
 - `version: 1`: The version of the data schema.
-  It must always be present and set to `1`:
+  It must always be present and set to `1`.
 - `game_name: "Unnamed"`: When in specialised mode (see section below),
   this is the "game name" of the apworld that'll be referenced by the YAML
   and such.
@@ -167,11 +167,11 @@ be unlocked by progression items in Archipelago.
 - `count: 100`: How many of said LinkLink item can appear in the world.
 - `disable: false`: Quickly disable this item.
   It'll still exists in the datapackage.
-- `deprioritizes: false`: Add the deprioritized classification to this
+- `deprioritized false`: Add the deprioritized classification to this
   LinkLink item.
   This causes Archipelago to not place them on priority locations
   (marked via `priority_locations`) unless there are no other non-deprioritized
-  items.
+  progression items.
 - `useful: false`: Add the useful classification to this LinkLink item.
   It does nothing, but some clients and games may mark the LinkLink item
   differently than just a progression item.
@@ -211,7 +211,7 @@ LinkLink:
       "Sword":
         count: 2
         games:
-          "Ocarina of Time: ["Kokiri Sword", "Master Sword"]
+          "Ocarina of Time": ["Kokiri Sword", "Master Sword"]
 ```
 
 If an element is another list of strings (text), then a random item will be
@@ -228,16 +228,16 @@ LinkLink:
       "Sword":
         count: 2
         games:
-          "Ocarina of Time: [["Kokiri Sword", "Master Sword"], "Biggoron Sword"]
+          "Ocarina of Time": [["Kokiri Sword", "Master Sword"], "Biggoron Sword"]
 ```
 
 If an element is an object/dict, it looks like this:
 - `items: []`: List of item names and groups to take.
-  If an item group has been specified, it'll be expanded alphabetically as long
+  If an item group have been specified, it'll be expanded alphabetically as long
   as the item doesn't exists in said list.
 - `shuffle: false`: TODO
 - `take_max: null`: How many items to take from this section.
-  `null` means there is no limit (or rather the LinkLink item conut is the
+  `null` means there is no limit (or rather the LinkLink item count is the
   limit.)
 
 In the following example, the LinkLink item "Sword" will either unlock
@@ -251,7 +251,7 @@ LinkLink:
       "Sword":
         count: 2
         games:
-          "Ocarina of Time:
+          "Ocarina of Time":
             - items: ["Kokiri Sword", "Master Sword"]
               shuffle: true
               take_max: 1
@@ -288,7 +288,7 @@ specialised mode.
   There should be a folder called `linklink`.
 4. Rename the folder `linklink` to `linklink_zelda`.
 5. Open `linklink_zelda/archipelago.json` in notepad (or any other plain text
-   editor) and change `"game":"LinkLink"` to `"game":"LinkLink: Zelda"`
+   editor) and change `"game": "LinkLink"` to `"game": "LinkLink: Zelda"`
    where `Zelda` is the `world_name`.
    Save.
 6. Copy the LinkLink yaml into the `linklink_zelda` folder as `LinkLink.yaml`.
