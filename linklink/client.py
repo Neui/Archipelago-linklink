@@ -165,6 +165,10 @@ class LinkLinkContext(CommonContext):
                     self.disconnect(False),
                     name="LinkLink disconnect (invalid game)"
                 )
+                self.gui_error("Only LinkLink is supported",
+                               "The connected slot does not look like a "
+                               "LinkLink game. Please connect to a LinkLink "
+                               "slot.")
                 return
             slot_data = args.get("slot_data")
             logger.debug("slot_data: " + repr(slot_data))
