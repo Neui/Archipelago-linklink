@@ -14,7 +14,7 @@ and [linklink fork by nicopop][linklink-nicopop], but this implementation
 is independent of them.
 
 [ap-item-link]: https://archipelago.gg/tutorial/Archipelago/advanced_settings_en#:~:text=item%5Flinks,-For
-[ap-manual]: https://github.com/ManualForArchipelago/Manual/tree/main
+[ap-manual]: https://github.com/ManualForArchipelago/Manual
 [linklink-silasary]: https://github.com/silasary/linklink
 [linklink-nicopop]: https://github.com/nicopop/linklink
 
