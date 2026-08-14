@@ -82,11 +82,12 @@ class LinkLinkCommandProcessor(ClientCommandProcessor):
 
 class LinkLinkContext(CommonContext):
 
-    tags = CommonContext.tags
+    tags = {"LinkLinK"} | CommonContext.tags
     if specialised.is_specialised:
         game = game_name
     else:
-        game = None  # Because of specialised mode
+        game = ""  # Because of specialised mode
+        tags |= {"TextOnly"}  # Workaround for server to accept us
     # TODO: Better document 0b111
     items_handling = 0b111  # receive all items for /received
     want_slot_data = True
@@ -153,10 +154,18 @@ class LinkLinkContext(CommonContext):
         if password_requested and not self.password:
             await super().server_auth(password_requested)
         await self.get_username()
-        await self.send_connect()
+        await self.send_connect(game="")
 
     def on_package(self, cmd: str, args: dict):
         if cmd == "Connected":
+            self.game = self.slot_info[self.slot].game
+            if not self.game.startswith("LinkLink"):
+                logger.info("Doesn't look like a LinkLink game.")
+                Utils.async_start(
+                    self.disconnect(False),
+                    name="LinkLink disconnect (invalid game)"
+                )
+                return
             slot_data = args.get("slot_data")
             logger.debug("slot_data: " + repr(slot_data))
             if type(slot_data) is not dict:
@@ -191,13 +200,28 @@ class LinkLinkContext(CommonContext):
             else:
                 logger.info("Automatic sending of items and goal is ON. "
                             "Use /pause (and /unpause) to change this.")
+            if not specialised.is_specialised:
+                Utils.async_start(
+                    self.update_tags(self.tags - {"TextOnly"}),
+                    name="LinkLink fix tags"
+                )
 
         if cmd == "ReceivedItems":
             if not self.pause_send:
                 self._check_and_send_items_and_goal()
 
+    async def update_tags(self, new_tags: set[str]):
+        if self.tags != new_tags \
+                and self.server \
+                and not self.server.socket.closed:
+            self.tags = new_tags
+            await self.send_msgs([{"cmd": "ConnectUpdate", "tags": self.tags}])
+
     async def disconnect(self, allow_autoreconnect: bool = False):
         await super().disconnect(allow_autoreconnect)
+        if specialised.is_specialised:
+            self.game = ""
+        self.tags = LinkLinkContext.tags
         self.linklink_ids = {}
         self.accessibility = None
 
