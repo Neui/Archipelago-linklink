@@ -32,3 +32,9 @@ Features
 - Specialised mode: Put the player YAML as `LinkLink.yaml` into the apworld
   to disable dynamic datapackages.
   - This mode works with Universal Tracker.
+
+AI Usage Disclosure
+-------------------
+
+No generative AI, no LLM and no other machine learning models were used in
+the creation of this project (code, documentation and images).
