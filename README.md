@@ -18,7 +18,7 @@ is independent of them.
 [linklink-silasary]: https://github.com/silasary/linklink
 [linklink-nicopop]: https://github.com/nicopop/linklink
 
-Please view [the documentation](./docs) for more information, including setup
+Please view [the documentation](./linklink/docs) for more information, including setup
 and usage.
 
 Features
