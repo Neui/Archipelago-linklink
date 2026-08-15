@@ -26,7 +26,7 @@ try:
         _id += locations_per_item * item_info.count
     del _id
     is_specialised = True
-except FileNotFoundError:
+except (FileNotFoundError, OSError):
     linklink = LinkLink()
     locations: dict[str, list[list[int]]] = {}
     is_specialised = False
