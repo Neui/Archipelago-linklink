@@ -139,16 +139,23 @@ class LinkLinkContext(CommonContext):
             import sys
             traceback.print_exception(e, file=sys.stdout)
             raise
+        all_locations = self.linklink_get_all_possible_locations()
         if locs:
             Utils.async_start(
                 self.check_locations(locs),
                 name="LinkLink send items"
             )
-            if locs == self.linklink_get_all_possible_locations():
+            if locs == all_locations:
                 Utils.async_start(
                     self._trigger_goal(),
                     name="LinkLink trigger goal"
                 )
+        if self.game \
+                and self.checked_locations == all_locations:
+            Utils.async_start(
+                self._trigger_goal(),
+                name="LinkLink trigger goal from release"
+            )
 
     async def server_auth(self, password_requested: bool = False):
         if password_requested and not self.password:
@@ -210,7 +217,8 @@ class LinkLinkContext(CommonContext):
                     name="LinkLink fix tags"
                 )
 
-        if cmd == "ReceivedItems":
+        if cmd == "ReceivedItems" or cmd == "RoomUpdate":
+            # RoomUpdate includes checked locations when it got released
             if not self.pause_send:
                 self._check_and_send_items_and_goal()
 
