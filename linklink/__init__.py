@@ -28,7 +28,7 @@ else:
 def launch_client(*args) -> None:
     from . import client
     from worlds.LauncherComponents import launch
-    launch(client.launch, name="LinkLink Client", args=args)
+    launch(client.launch, name=f"{game_name} Client", args=args)
 
 
 icon_paths["linklink_icon"] = f"ap:{__name__}/icon.png"
