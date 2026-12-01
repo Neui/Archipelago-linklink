@@ -310,9 +310,7 @@ def launch(*args):
     args = parser.parse_args(args)
     args = handle_url_arg(args, parser=parser)
 
-    # use colorama to display colored text highlighting on windows
-    colorama.init()
-    # TODO: Current TextClient uses colorama.just_fix_windows_console
+    colorama.just_fix_windows_console()
 
     asyncio.run(main(args))
     colorama.deinit()
