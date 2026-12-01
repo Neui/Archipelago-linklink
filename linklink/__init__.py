@@ -86,7 +86,15 @@ class LinkLinkItem(Item):
 
 
 class LinkLink(World):
+    """
+    LinkLink is a meta-world that combines items from different games into
+    one item. This is similar to `item_links` except it works across
+    different games.
+    """
+
     game = game_name
+
+    web = LinkLinkWebWorld()
 
     is_linklink: bool | str = specialised.linklink.game_name \
         if specialised.is_specialised else True
