@@ -7,6 +7,7 @@ import typing
 from . import specialised
 from . import game_name
 from . import slotdata
+from . import LinkLink as LinkLinkWorld
 
 from CommonClient import ClientCommandProcessor, CommonContext, logger, \
     server_loop, gui_enabled, get_base_parser, handle_url_arg, ClientStatus
@@ -27,14 +28,11 @@ class LinkLinkCommandProcessor(ClientCommandProcessor):
 
     def _cmd_pause(self):
         """Pause the automatic sending and goaling until /unpause"""
-        logger.info("Now pausing the automatic sending of items and goal.")
-        self.ctx.pause_send = True
+        self.ctx.set_pause_send(True)
 
     def _cmd_unpause(self):
         """Continue the automatic sending and goaling until /unpause"""
-        logger.info("Now continuing the automatic sending of items and goal.")
-        self.ctx.pause_send = False
-        self.ctx._check_and_send_items_and_goal()
+        self.ctx.set_pause_send(False)
 
     def _cmd_goal(self, confirm=None):
         """Trigger goal (for minimal accessibility)."""
@@ -106,6 +104,30 @@ class LinkLinkContext(CommonContext):
     def __init__(self, server_address=None, password=None):
         super().__init__(server_address, password)
         self.linklink_slot_data: None | slotdata.SlotData = None
+
+    @property
+    def is_paused(self) -> bool:
+        return self.pause_send
+
+    def set_pause_send(self, paused: bool, loud=True, check=True):
+        self.pause_send = paused
+
+        if self.ui is not None:
+            self.ui.change_pause_button(paused)
+
+        if loud:
+            if paused:
+                logger.info(
+                    "Now pausing the automatic sending of items and goal.")
+            else:
+                logger.info(
+                    "Now continuing the automatic sending of items and goal.")
+
+        if not paused and check:
+            self._check_and_send_items_and_goal()
+
+    def toggle_pause_send(self, loud=True, check=True):
+        self.set_pause_send(not self.pause_send, loud=loud, check=check)
 
     def linklink_get_locations_to_unlock(self) -> set[int]:
         if self.linklink_slot_data is None:
@@ -206,7 +228,7 @@ class LinkLinkContext(CommonContext):
 
         if cmd == "ReceivedItems" or cmd == "RoomUpdate":
             # RoomUpdate includes checked locations when it got released
-            if not self.pause_send:
+            if not self.is_paused:
                 self._check_and_send_items_and_goal()
 
     async def update_tags(self, new_tags: set[str]):
@@ -224,9 +246,41 @@ class LinkLinkContext(CommonContext):
         self.linklink_slot_data = None
 
     def make_gui(self) -> "type[kvui.GameManager]":
-        ui = super().make_gui()
-        ui.base_title = f"{game_name} Client"
-        return ui
+        from kvui import GameManager
+        from kivy.metrics import dp
+        from kivymd.uix.button import MDButton, MDButtonText
+
+        class LinkLinkGameManager(GameManager):
+            base_title = f"{game_name} Client " \
+                f"{LinkLinkWorld.world_version.as_simple_string()} " \
+                "| Archipelago"
+
+            def build(self):
+                b = super().build()
+
+                self.pause_button_text = MDButtonText(text="/pause")
+                button = MDButton(self.pause_button_text,
+                                  style="filled", size=(dp(100), dp(70)),
+                                  radius=5, size_hint_x=None, size_hint_y=None,
+                                  pos_hint={"center_y": 0.55},
+                                  on_press=self._press_pause_button)
+                self.pause_button = button
+                button.height = self.server_connect_bar.height
+                self.connect_layout.add_widget(button)
+                self.change_pause_button(self.ctx.pause_send)
+
+                return b
+
+            def _press_pause_button(self, _):
+                self.ctx.toggle_pause_send()
+
+            def change_pause_button(self, paused: bool):
+                if paused:
+                    self.pause_button_text.text = "/unpause"
+                else:
+                    self.pause_button_text.text = "/pause"
+
+        return LinkLinkGameManager
 
 
 async def main(args):
@@ -234,6 +288,7 @@ async def main(args):
     ctx.auth = args.name
     ctx.server_task = asyncio.create_task(server_loop(ctx),
                                           name="server loop")
+    ctx.pause_send = args.paused
 
     if gui_enabled:
         ctx.run_gui()
@@ -249,6 +304,8 @@ def launch(*args):
     parser = get_base_parser(
         description=f"{game_name} Archipelago Client, for text interfacing.")
     parser.add_argument('--name', default=None, help="Slot Name to connect as")
+    parser.add_argument('--paused', default=False, action='store_true',
+                        help="Start as being paused")
     parser.add_argument("url", nargs="?", help="Archipelago connection url")
     args = parser.parse_args(args)
     args = handle_url_arg(args, parser=parser)
