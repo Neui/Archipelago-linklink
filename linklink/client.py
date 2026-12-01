@@ -6,10 +6,12 @@ import typing
 
 from . import specialised
 from . import game_name
+from . import slotdata
 
 from CommonClient import ClientCommandProcessor, CommonContext, logger, \
     server_loop, gui_enabled, get_base_parser, handle_url_arg, ClientStatus
 import Utils
+from Options import Accessibility
 
 
 if __name__ == "__main__":
@@ -37,12 +39,13 @@ class LinkLinkCommandProcessor(ClientCommandProcessor):
     def _cmd_goal(self, confirm=None):
         """Trigger goal (for minimal accessibility)."""
         goal_word = self.ctx.goal_word
-        if self.ctx.accessibility is None:
+        if self.ctx.linklink_slot_data is None:
             logger.info("/goal is only works if connected to a slot with "
                         "accessibility: minimal.")
             return
 
-        if self.ctx.accessibility != 2:  # Minimal accessibility
+        accessibility = self.ctx.linklink_slot_data.accessibility
+        if accessibility != Accessibility.option_minimal:
             if confirm == "Neui":
                 logger.info("No, you don't get special access by doing that.")
             logger.info("/goal is only available if it was generated with "
@@ -102,44 +105,39 @@ class LinkLinkContext(CommonContext):
 
     def __init__(self, server_address=None, password=None):
         super().__init__(server_address, password)
-        self.linklink_ids: dict[int, list[list[int]]] = {}
-        self.accessibility: int | None = None
+        self.linklink_slot_data: None | slotdata.SlotData = None
 
     def linklink_get_locations_to_unlock(self) -> set[int]:
-        counts = collections.Counter(ni.item for ni in self.items_received)
-        logging.debug("Received item counts: " + str(counts))
-        locs: set[int] = set()
-        for received_item_id, count in counts.items():
-            if received_item_id not in self.linklink_ids:
-                continue
-            linklink_locations = self.linklink_ids[received_item_id]
-            for i in range(min(count, len(linklink_locations))):
-                locs |= set(linklink_locations[i])
-        logging.debug("Unlocked locations to send: " + str(locs))
-        return locs
+        if self.linklink_slot_data is None:
+            return set()
+        return self.linklink_slot_data.get_locations_to_unlock(
+            ni.item for ni in self.items_received
+        )
 
     def linklink_get_all_possible_locations(self) -> set[int]:
-        return set(
-            loc_id
-            for item_id, locs_list in self.linklink_ids.items()
-            for loc_ids in locs_list
-            for loc_id in loc_ids
-        )
+        if self.linklink_slot_data is None:
+            return set()
+        return self.linklink_slot_data.get_all_locations()
 
     async def _trigger_goal(self) -> None:
         await self.send_msgs([{"cmd": "StatusUpdate",
                                "status": ClientStatus.CLIENT_GOAL}])
 
     def _check_and_send_items_and_goal(self) -> None:
-        locs: None | set[int] = None
+        if self.linklink_slot_data is None:
+            return  # Do nothing if we have no data
+
         try:
             locs = self.linklink_get_locations_to_unlock()
         except Exception as e:
-            import traceback
             import sys
+            import traceback
+            # Default handler doesn't print the traceback by default
             traceback.print_exception(e, file=sys.stdout)
             raise
+
         all_locations = self.linklink_get_all_possible_locations()
+
         if locs:
             Utils.async_start(
                 self.check_locations(locs),
@@ -150,8 +148,8 @@ class LinkLinkContext(CommonContext):
                     self._trigger_goal(),
                     name="LinkLink trigger goal"
                 )
-        if self.game \
-                and self.checked_locations == all_locations:
+
+        if self.game and self.checked_locations == all_locations:
             Utils.async_start(
                 self._trigger_goal(),
                 name="LinkLink trigger goal from release"
@@ -177,33 +175,22 @@ class LinkLinkContext(CommonContext):
                                "LinkLink game. Please connect to a LinkLink "
                                "slot.")
                 return
+
             slot_data = args.get("slot_data")
-            logger.debug("slot_data: " + repr(slot_data))
-            if type(slot_data) is not dict:
-                raise Exception("Invalid slot_data, "
+            logger.debug("slot_data: %r", slot_data)
+            try:
+                sd = slotdata.SlotData.from_slot_data(slot_data)
+            except slotdata.InvalidSlotDataException as e:
+                # TODO: Check using gui_error?
+                raise Exception("Invalid slot data, "
                                 "is this the correct game/slot? "
-                                "(not a dict)")
-            elif "version" not in slot_data:
-                raise Exception("Invalid slot_data, "
-                                "is this the correct game/slot? "
-                                "(missing version)")
-            elif slot_data["version"] != 1:
-                raise Exception(
-                    f"Invalid slot_data version {slot_data["version"]}, "
-                    "is this the correct game/slot/apworld? "
-                    "Expected version 1")
-            elif "linklink_ids" not in slot_data:
-                raise Exception("Invalid slot_data, "
-                                "is this the correct game/slot? "
-                                "(missing linklink_ids)")
-            else:
-                # TODO: verify data
-                self.linklink_ids = {
-                    int(item_id): locs
-                    for item_id, locs in slot_data["linklink_ids"].items()
-                }
-                logger.debug("linklink_ids: " + repr(self.linklink_ids))
-            self.accessibility = slot_data.get("accessibility", None)
+                                f"({e})")
+            except slotdata.InvalidSlotDataVersionException as e:
+                raise Exception("Invalid slot data, "
+                                "is this the correct game/slot/APWorld? "
+                                f"({e})")
+            logger.debug("linklink: %r", sd)
+            self.linklink_slot_data = sd
 
             if self.pause_send:
                 logger.info("Automatic sending of items and goal is PAUSED. "
@@ -234,8 +221,7 @@ class LinkLinkContext(CommonContext):
         if specialised.is_specialised:
             self.game = ""
         self.tags = LinkLinkContext.tags
-        self.linklink_ids = {}
-        self.accessibility = None
+        self.linklink_slot_data = None
 
     def make_gui(self) -> "type[kvui.GameManager]":
         ui = super().make_gui()

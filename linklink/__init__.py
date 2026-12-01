@@ -15,6 +15,7 @@ from . import options as world_options
 from . import compat
 from . import linklink
 from . import specialised
+from . import slotdata
 
 
 logger = logging.getLogger("LinkLink")
@@ -224,7 +225,7 @@ class LinkLink(World):
         """Each item stage gets its own region for easier logic."""
         self.linklink_is_last = False
         """Whenever this LinkLink world is the last LinkLink player."""
-        self.ut_linklink_ids = {}
+        self.ut_linklink_ids: dict[int, list[list[int]]] = {}
         self._specialised = specialised.is_specialised
 
     @property
@@ -304,9 +305,14 @@ class LinkLink(World):
             if not re_gen_passthrough or self.game not in re_gen_passthrough:
                 return
             slot_data: dict[str, Any] = re_gen_passthrough[self.game]
-            # TODO: Version checks and so on like the normal client
-            self.ut_linklink_ids = slot_data["linklink_ids"]
-            # TODO: Verify ids
+            try:
+                sd = slotdata.SlotData.from_slot_data(slot_data)
+            except slotdata.InvalidSlotDataVersionException:
+                raise  # TODO: Better error message like client
+            except slotdata.InvalidSlotDataException:
+                raise  # TODO: Better error message like client
+            self.ut_linklink_ids = sd.linklink_ids
+            # TODO: Verify ids?
             return
 
         self.linklink_is_last = self._check_if_this_is_last_linklink()
@@ -402,8 +408,8 @@ class LinkLink(World):
             ]
         # self.item_regions are connected later as needed.
         if self._is_ut:
-            for item_id_str, locations_list in self.ut_linklink_ids.items():
-                item_name = self.item_id_to_name[int(item_id_str)]
+            for item_id, locations_list in self.ut_linklink_ids.items():
+                item_name = self.item_id_to_name[item_id]
                 item_regions = self.item_regions[item_name]
                 for i, locations in enumerate(locations_list):
                     item_region = item_regions[i]
@@ -438,9 +444,9 @@ class LinkLink(World):
         if self._is_ut:
             self.multiworld.itempool.extend(itertools.chain.from_iterable(
                 (self.create_linklink_item(
-                    self.item_id_to_name[int(item_id_str)])
+                    self.item_id_to_name[item_id])
                  for _ in range(len(locs_list)))
-                for item_id_str, locs_list in self.ut_linklink_ids.items()
+                for item_id, locs_list in self.ut_linklink_ids.items()
             ))
 
     def get_filler_item_name(self) -> str:
@@ -682,11 +688,8 @@ class LinkLink(World):
                                 if not loc.is_event])
             linklink_ids[item_id] = loc_ids
 
-        return {
-            "version": 1,
-            "linklink_ids": linklink_ids,
-            "linklink_game_name": (self.linklink.game_name
-                                   if self._specialised
-                                   else None),
-            "accessibility": self.options.accessibility.value,
-        }
+        return slotdata.SlotData(
+            accessibility=self.options.accessibility.value,
+            game_name=(self.linklink.game_name if self._specialised else None),
+            linklink_ids=linklink_ids,
+        ).to_slot_data()
