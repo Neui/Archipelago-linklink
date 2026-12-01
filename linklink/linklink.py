@@ -186,6 +186,10 @@ class ItemInfo:
 
 @dataclasses.dataclass
 class LinkLink:
+    """
+    Root of the `link_link_data` option.
+    """
+
     version: int = 1
     """Version of the data schema."""
     game_name: str = "Unnamed"
@@ -199,7 +203,12 @@ class LinkLink:
     """
     items: dict[str, ItemInfo] = dataclasses.field(default_factory=dict)
     """All items and what they unlock."""
-    filler: dict[str, list[str]] = dataclasses.field(default_factory=dict)
+    filler: dict[str, list[str] | dict[str, int]] = dataclasses.field(
+        default_factory=dict)
+    """All filler items to use."""
+    players: dict[str, dict[str, ItemInfo]] = dataclasses.field(
+        default_factory=dict)
+    """Per player item configuration."""
 
     def __copy__(self) -> "LinkLink":
         return dataclasses.replace(self)
@@ -215,17 +224,42 @@ class LinkLink:
     def from_data(cls, data: dict) -> "LinkLink":
         ret = cls()
         if "version" not in data:
-            raise Exception("Missing version data. You probably want to add "
-                            f"\"version\": {ret.version} to the linklink.")
+            raise InvalidLinkLinkSchemaException(
+                "Missing version data. You probably want to add "
+                f"\"version\": {ret.version} to the linklink.")
+        if type(data["version"]) is not int:
+            raise InvalidLinkLinkSchemaException(
+                "Invalid version data, it must be an integer number."
+                f"You probably want to set \"version\": {ret.version}")
         ret.version = data.get("version", ret.version)
         if ret.version < 0:
-            raise Exception("LinkLink version can't be negative.")
+            raise InvalidLinkLinkSchemaException(
+                f"LinkLink version can't be negative, but got {ret.version}")
         if ret.version > 1:
-            raise Exception(f"Unsupported LinkLink version {ret.version}, "
-                            f"supported version is: 1")
+            raise InvalidLinkLinkSchemaException(
+                f"Unsupported LinkLink version {ret.version}, "
+                f"supported version is: 1")
+
         ret.game_name = data.get("game_name", ret.game_name)
+        if type(ret.game_name) is not str:
+            raise InvalidLinkLinkSchemaException(
+                "game_name must be a string (text), but found of type "
+                f"{type(ret.game_name)}. Did you maybe forget \"...\"?")
+        if ret.game_name == "":
+            raise InvalidLinkLinkSchemaException(
+                "game_name must not be empty")
+
         ret.locations_per_item = data.get("locations_per_item",
                                           ret.locations_per_item)
+        if type(ret.locations_per_item) is not int:
+            raise InvalidLinkLinkSchemaException(
+                "global locations_per_item must be an integer, "
+                f"but found of type {type(ret.locations_per_item)}")
+        if ret.locations_per_item < 0:
+            raise InvalidLinkLinkSchemaException(
+                "global locations_per_item can't be negative, "
+                f"but got {ret.locations_per_item}")
+
         # TODO
         ret.items = {
             item_name: ItemInfo.from_data(inner_data)
@@ -234,9 +268,11 @@ class LinkLink:
         # TODO: Type check filler
         ret.filler = data.get("filler", {})
         for game_name, items in ret.filler.items():
+            # TODO: Maybe remove this check? So that it means use LinkLink filler
             if len(items) == 0:
-                raise Exception(f"No filler items for game {game_name:r} "
-                                "were specified, but at least 1 is required.")
+                raise InvalidLinkLinkSchemaException(
+                    f"No filler items for game {game_name:r} "
+                    "were specified, but at least 1 is required.")
         return ret
 
     def get_all_game_items(self, game_name: str) -> set[str]:
@@ -311,9 +347,9 @@ class LinkLinkWorkTaker:
         if self.game_item_entry.shuffle:
             self.run_shuffled()
         else:
-            self.run_sequental_greedy()
+            self.run_sequential_greedy()
 
-    def run_sequental_greedy(self):
+    def run_sequential_greedy(self):
         while self.sub_game_item_map \
                 and self.sub_count != self.take_max:
             for to_take_name in self.game_item_entry.items:
