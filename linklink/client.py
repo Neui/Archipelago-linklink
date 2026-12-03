@@ -42,6 +42,10 @@ class LinkLinkCommandProcessor(ClientCommandProcessor):
                         "accessibility: minimal.")
             return
 
+        if self.ctx.is_goaled:
+            logger.info("This slot is already goaled. You can not goal again.")
+            return
+
         accessibility = self.ctx.linklink_slot_data.accessibility
         if accessibility != Accessibility.option_minimal:
             if confirm == "Neui":
@@ -100,10 +104,12 @@ class LinkLinkContext(CommonContext):
 
     pause_send = False
     goal_word = "SURE"  # TODO: Make this random?
+    is_goaled = False
 
     def __init__(self, server_address=None, password=None):
         super().__init__(server_address, password)
         self.linklink_slot_data: None | slotdata.SlotData = None
+        self.is_goaled = False
 
     @property
     def is_paused(self) -> bool:
@@ -226,11 +232,21 @@ class LinkLinkContext(CommonContext):
                     self.update_tags(self.tags - {"TextOnly"}),
                     name="LinkLink fix tags"
                 )
+            self.set_notify(self._datastorage_name_client_status)
 
         if cmd == "ReceivedItems" or cmd == "RoomUpdate":
             # RoomUpdate includes checked locations when it got released
             if not self.is_paused:
                 self._check_and_send_items_and_goal()
+        elif (cmd == "Retrieved" or cmd == "SetReply") and \
+                self.stored_data.get(self._datastorage_name_client_status,
+                                     None) == ClientStatus.CLIENT_GOAL:
+            logger.debug("Server told us we are goaled")
+            self.is_goaled = True
+
+    @property
+    def _datastorage_name_client_status(self) -> str:
+        return f"_read_client_status_{self.team}_{self.slot}"
 
     def event_invalid_game(self):
         if self.game and not specialised.is_specialised:
@@ -251,6 +267,7 @@ class LinkLinkContext(CommonContext):
             self.game = LinkLinkContext.game
             self.tags = set(LinkLinkContext.tags)
         self.linklink_slot_data = None
+        self.is_goaled = False
 
     def make_gui(self) -> "type[kvui.GameManager]":
         from kvui import GameManager
