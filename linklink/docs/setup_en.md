@@ -68,6 +68,14 @@ server-configured goaling behaviour.
 The LinkLink Client will never automatically issue `!release` or `!collect`
 commands.
 
+When the Spectator Slot option has been enabled (`spectator_slot: true`),
+LinkLink will be created as a spectator slot instead as a player slot.
+The Archipelago Server will automatically mark that slot as goaled without
+triggering automatic release and collect, but `!release` and `!collect` may
+still be run manually if those commands haven't been completely disabled
+(`release_mode: disabled` and `collect_mode: disabled` in the `host.yaml`
+or the equivalent `/option` server commands).
+
 Pausing
 -------
 

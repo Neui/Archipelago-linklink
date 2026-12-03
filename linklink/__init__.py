@@ -10,6 +10,7 @@ from rule_builder.rules import True_, Has
 from BaseClasses import Region, ItemClassification, Item, Location, \
     MultiWorld, Tutorial
 from worlds.LauncherComponents import Component, components, Type, icon_paths
+from NetUtils import SlotType
 
 from . import options as world_options
 from . import compat
@@ -397,6 +398,10 @@ class LinkLink(World):
                 raise IncompatibleVictimGameException(
                     player_id, self.multiworld.get_player_name(player_id),
                     game_name)
+
+        if self.options.spectator_slot.value:
+            logger.info(f"{self._log_prefix} Marking as a spectator slot")
+            self.multiworld.player_types[self.player] = SlotType.spectator
 
     def create_regions(self) -> None:
         self.multiworld.regions.append(self.root_region)
