@@ -171,7 +171,8 @@ class LinkLinkContext(CommonContext):
                     name="LinkLink trigger goal"
                 )
 
-        if self.game and self.checked_locations == all_locations:
+        if self.linklink_slot_data is not None and \
+                self.checked_locations == all_locations:
             Utils.async_start(
                 self._trigger_goal(),
                 name="LinkLink trigger goal from release"
@@ -181,7 +182,7 @@ class LinkLinkContext(CommonContext):
         if password_requested and not self.password:
             await super().server_auth(password_requested)
         await self.get_username()
-        await self.send_connect(game="")
+        await self.send_connect(game=self.game)
 
     def on_package(self, cmd: str, args: dict):
         if cmd == "Connected":
@@ -231,6 +232,12 @@ class LinkLinkContext(CommonContext):
             if not self.is_paused:
                 self._check_and_send_items_and_goal()
 
+    def event_invalid_game(self):
+        if self.game and not specialised.is_specialised:
+            logger.info("It looks like the room port may have changed. "
+                        "Double check and manually connect again.")
+        return super().event_invalid_game()
+
     async def update_tags(self, new_tags: set[str]):
         if self.tags != new_tags \
                 and self.server \
@@ -240,9 +247,9 @@ class LinkLinkContext(CommonContext):
 
     async def disconnect(self, allow_autoreconnect: bool = False):
         await super().disconnect(allow_autoreconnect)
-        if specialised.is_specialised:
-            self.game = ""
-        self.tags = LinkLinkContext.tags
+        if not specialised.is_specialised and not allow_autoreconnect:
+            self.game = LinkLinkContext.game
+            self.tags = set(LinkLinkContext.tags)
         self.linklink_slot_data = None
 
     def make_gui(self) -> "type[kvui.GameManager]":
