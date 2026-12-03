@@ -638,7 +638,8 @@ class LinkLink(World):
                          f"{self.multiworld.get_player_name(player_id)}: "
                          + str(taken_items))
 
-        self._fixup_datapackage()
+        if not self._specialised:
+            self._fixup_datapackage()
 
         for linklink_item in sorted(help_too_few_locations_per_item):
             logger.info(f"{self._log_prefix} For {linklink_item} try "
