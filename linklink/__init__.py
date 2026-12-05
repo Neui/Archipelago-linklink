@@ -566,6 +566,8 @@ class LinkLink(World):
         help_few_lpi_max: dict[str, list[int]] = {
             linklink_item_name: [0] * item_info.count
             for linklink_item_name, item_info in self.linklink.items.items()}
+        num_taken = collections.Counter()
+        filler_indicies: list[int] = []
 
         for player_id in self.victims:
             game_name = self.multiworld.worlds[player_id].game
@@ -629,6 +631,8 @@ class LinkLink(World):
                             f"{self._log_prefix} Replacing {pool_index=} "
                             f"item={self.multiworld.itempool[pool_index]} "
                             "with a Nothing placeholder item")
+                        num_taken[item.player] += 1
+                        filler_indicies.append(pool_index)
                         self.multiworld.itempool[pool_index] = \
                             self.create_nothing_item()
 
@@ -663,23 +667,68 @@ class LinkLink(World):
             for i, region in enumerate(regions):
                 items_to_create.append(self.create_linklink_item(item_name))
 
-        if items_to_create:
-            for i, item in enumerate(self.multiworld.itempool):
-                # TODO: Maybe save the overwritten item indices and
-                #       iterate over that instead?
-                if item.player == self.player \
-                        and not item.is_event \
-                        and item.name == "Nothing":
-                    logger.debug(f"{self._log_prefix} Replacing {i=} {item=} "
-                                 f"with {items_to_create[-1]}")
-                    self.multiworld.itempool[i] = items_to_create.pop()
-                    if not items_to_create:
-                        break
-
-        if items_to_create:
+        if len(items_to_create) > len(filler_indicies):
             raise Exception("Internal error: "
                             "We replaced too few of our items. Leftover: "
                             + str(items_to_create))
+
+        for linklink_item in items_to_create:
+            pool_index = filler_indicies.pop()
+            if __debug__:
+                item = self.multiworld.itempool[pool_index]
+                assert item.player == self.player \
+                    and not item.is_event \
+                    and item.name == "Nothing"
+            self.multiworld.itempool[pool_index] = linklink_item
+
+        logger.debug(f"{self._log_prefix} Filler weights: %s", num_taken)
+        filler_players, filler_weights = zip(*num_taken.items())
+        for pool_index in filler_indicies:
+            if __debug__:
+                item = self.multiworld.itempool[pool_index]
+                assert item.player == self.player \
+                    and not item.is_event \
+                    and item.name == "Nothing"
+            try:
+                player_id = self.random.choices(filler_players,
+                                                weights=filler_weights)[0]
+            except IndexError:
+                break  # No weights
+            item = self._get_filler_item(player_id)
+            if item is not None:
+                logger.debug(
+                    f"{self._log_prefix} Replacing {pool_index=} "
+                    f"placeholder item={self.multiworld.itempool[pool_index]} "
+                    f"with a filler item: {item}")
+                self.multiworld.itempool[pool_index] = item
+            else:
+                logger.debug(
+                    f"{self._log_prefix} Replacing {pool_index=} "
+                    f"placeholder item={self.multiworld.itempool[pool_index]} "
+                    f"with a filler item FAILED")
+
+    def _get_filler_item(self, player_id: int) -> Item:
+        world = self.multiworld.worlds[player_id]
+        game_name = world.game
+        if compat.game_has_unsafe_get_filler_item_name(game_name):
+            item_name = compat.roll_unsafe_filler_item_name(game_name,
+                                                            self.random)
+        else:
+            fillers = self.linklink.filler.get(game_name)
+            if fillers is not None:
+                try:
+                    if type(fillers) is dict:
+                        items, weights = zip(*fillers.items())
+                        item_name = self.random.choice(items, weights=weights)
+                    elif type(fillers) is list:
+                        item_name = self.random.choice(fillers)
+                    else:
+                        raise Exception(f"Unknon filler type {type(fillers)}")
+                except IndexError:
+                    return None  # No replacement
+            else:
+                item_name = world.get_filler_item_name()
+        return world.create_item(item_name)
 
     def fill_slot_data(self) -> dict[str, Any]:
         linklink_ids: dict[int, list[list[int]]] = {}
