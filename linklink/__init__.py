@@ -11,6 +11,7 @@ from BaseClasses import Region, ItemClassification, Item, Location, \
     MultiWorld, Tutorial
 from worlds.LauncherComponents import Component, components, Type, icon_paths
 from NetUtils import SlotType
+from Utils import get_fuzzy_results
 
 from . import options as world_options
 from . import compat
@@ -39,6 +40,23 @@ components.append(Component(
     component_type=Type.CLIENT, supports_uri=True, game_name=game_name,
     icon="linklink_icon"
 ))
+
+
+def _get_all_game_names() -> list[str]:
+    from worlds import AutoWorld
+    return list(AutoWorld.AutoWorldRegister.world_types.keys())
+
+
+def _get_all_item_and_group_names(world_name: str) -> list[str]:
+    from worlds import AutoWorld
+    world_class = AutoWorld.AutoWorldRegister.world_types[world_name]
+    return list(set(world_class.item_name_to_id.keys()) |
+                set(world_class.item_name_groups.keys()))
+
+
+def _get_possible_text(name: str, choices: list[str]) -> tuple[str, int]:
+    picks = get_fuzzy_results(name, choices, limit=2)
+    return picks[0]
 
 
 class IncompatibleGameException(Exception):
@@ -281,7 +299,7 @@ class LinkLink(World):
                 ret[game_name] = None  # Mark we couldn't check it
                 continue
             all_specified_items = self.linklink.get_all_game_items(game_name)
-            all_game_items = set(world_types[game_name].item_name_to_id.keys())
+            all_game_items = set(_get_all_item_and_group_names(game_name))
             unknown_items = list(all_specified_items - all_game_items)
             if unknown_items:
                 ret[game_name] = unknown_items
@@ -334,17 +352,29 @@ class LinkLink(World):
                                              player_game.item_name_groups)
 
         if not self._specialised or self.specialised_linklink_is_last:
+            all_game_names = _get_all_game_names()
             for game_name, unknown in sorted(
                     self._check_for_unknown_items().items()):
                 if unknown is None:
-                    logger.info(f"{self._log_prefix} Could not verify for "
-                                f"unknown items for game {game_name!r} "
-                                "(game not found)")
+                    name, pct = _get_possible_text(game_name, all_game_names)
+                    maybe = ""
+                    if pct >= 60:
+                        maybe = f"; Maybe {name!r} ({pct}% sure)?"
+                    logger.info("%s Could not verify for unknown items "
+                                "for unknown game %r%s",
+                                self._log_prefix, game_name, maybe)
                 else:
                     unknown.sort()
-                    logger.info(f"{self._log_prefix} Unknown item names "
-                                f"for game {game_name!r}: "
-                                + ", ".join(map(repr, unknown)))
+                    logger.info("%s Unknown item names for game %r: %s",
+                                self._log_prefix, game_name,
+                                ", ".join(map(repr, unknown)))
+                    all_items = _get_all_item_and_group_names(game_name)
+                    for item_name in unknown:
+                        name, pct = _get_possible_text(item_name, all_items)
+                        if pct < 60:
+                            continue
+                        logger.info("%s For %r: maybe %r (%i%% sure)?",
+                                    self._log_prefix, item_name, name, pct)
 
         for player_id in self.multiworld.player_ids:
             game_name = self.multiworld.worlds[player_id].game
