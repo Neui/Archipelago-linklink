@@ -491,21 +491,35 @@ class LinkLink(World):
             item.classification |= ItemClassification.useful
         return item
 
-    def _get_game_filler_item(self, player_id: int) -> Item:
+    def _get_game_filler_item(self, player_id: int) -> Item | None:
         """
         Returns a filler item instance from the given player id.
         The filler items in the linklink data will have priority.
         """
         player_world = self.multiworld.worlds[player_id]
-        if player_world.game in self.linklink.filler \
-                and self.linklink.filler[player_world.game]:
-            return player_world.create_item(
-                self.random.choice(self.linklink.filler[player_world.game]))
-        if compat.game_has_unsafe_get_filler_item_name(player_world.game):
-            return player_world.create_item(
-                compat.roll_unsafe_filler_item_name(player_world.game,
-                                                    self.random))
-        return player_world.create_item(player_world.get_filler_item_name())
+
+        fillers = self.linklink.filler.get(player_world.game)
+        if fillers is not None:
+            try:
+                if type(fillers) is dict:
+                    items, weights = zip(*fillers.items())
+                    item_name = self.random.choice(items, weights=weights)
+                elif type(fillers) is list:
+                    item_name = self.random.choice(fillers)
+                else:
+                    raise Exception(f"Unknown filler type {type(fillers)}")
+            except IndexError:
+                return None  # No replacement
+        elif compat.game_has_unsafe_get_filler_item_name(player_world.game):
+            item_name = compat.roll_unsafe_filler_item_name(
+                player_world.game, self.random)
+        elif player_world.get_filler_item_name == World.get_filler_item_name:
+            # The default impementaton uses any item, which is usually what
+            # is not expected, so just use "our" filler.
+            return None
+        else:
+            item_name = player_world.get_filler_item_name()
+        return player_world.create_item(item_name)
 
     def _add_game_item(self, linklink_item: str, num: int, item: Item
                        ) -> None | LinkLinkLocation:
@@ -693,8 +707,8 @@ class LinkLink(World):
                 player_id = self.random.choices(filler_players,
                                                 weights=filler_weights)[0]
             except IndexError:
-                break  # No weights
-            item = self._get_filler_item(player_id)
+                break  # No weights, no game fillers
+            item = self._get_game_filler_item(player_id)
             if item is not None:
                 logger.debug(
                     f"{self._log_prefix} Replacing {pool_index=} "
@@ -706,29 +720,6 @@ class LinkLink(World):
                     f"{self._log_prefix} Replacing {pool_index=} "
                     f"placeholder item={self.multiworld.itempool[pool_index]} "
                     f"with a filler item FAILED")
-
-    def _get_filler_item(self, player_id: int) -> Item:
-        world = self.multiworld.worlds[player_id]
-        game_name = world.game
-        if compat.game_has_unsafe_get_filler_item_name(game_name):
-            item_name = compat.roll_unsafe_filler_item_name(game_name,
-                                                            self.random)
-        else:
-            fillers = self.linklink.filler.get(game_name)
-            if fillers is not None:
-                try:
-                    if type(fillers) is dict:
-                        items, weights = zip(*fillers.items())
-                        item_name = self.random.choice(items, weights=weights)
-                    elif type(fillers) is list:
-                        item_name = self.random.choice(fillers)
-                    else:
-                        raise Exception(f"Unknon filler type {type(fillers)}")
-                except IndexError:
-                    return None  # No replacement
-            else:
-                item_name = world.get_filler_item_name()
-        return world.create_item(item_name)
 
     def fill_slot_data(self) -> dict[str, Any]:
         linklink_ids: dict[int, list[list[int]]] = {}
