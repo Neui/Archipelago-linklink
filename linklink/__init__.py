@@ -236,7 +236,7 @@ class LinkLink(World):
 
     def _player_is_linklink(self, player_id: int) -> bool:
         world = self.multiworld.worlds[player_id]
-        return hasattr(world, "is_linklink") and getattr(world, "is_linklink")
+        return hasattr(world, "is_linklink") and bool(world.is_linklink)
 
     def _player_is_specialised_linklink(self, player_id: int) -> bool:
         world = self.multiworld.worlds[player_id]
@@ -245,12 +245,9 @@ class LinkLink(World):
 
     def _check_if_this_is_last_linklink(self) -> bool:
         """Checks whenever this LinkLink is the last one in the world."""
-        current = self.player
-        for player_id in self.multiworld.player_ids:
-            if self._player_is_linklink(player_id):
-                world = self.multiworld.worlds[player_id]
-                current = max(current, world.player)
-        return current == self.player
+        return max(player_id
+                   for player_id in self.multiworld.player_ids
+                   if self._player_is_linklink(player_id)) == self.player
 
     def _check_if_this_is_last_specialised_linklink(self) -> bool:
         """
@@ -472,8 +469,13 @@ class LinkLink(World):
                             f"({self.multiworld.get_player_name(self.player)})"
                             )
 
-    def create_nothing_item(self) -> LinkLinkItem:
+    def create_placeholder_item(self) -> LinkLinkItem:
         return self.create_item("Nothing")
+
+    def _is_placeholder_item(self, item: Item) -> bool:
+        return item.player == self.player and \
+            not item.is_event and \
+            item.name == "Nothing"
 
     def create_linklink_item(self, linklink_item_name: str) -> LinkLinkItem:
         item = LinkLinkItem(linklink_item_name,
@@ -585,8 +587,10 @@ class LinkLink(World):
 
         for player_id in self.victims:
             game_name = self.multiworld.worlds[player_id].game
-            logger.debug(f"{self._log_prefix} Now linklink-ing "
-                         + str(self.multiworld.get_player_name(player_id)))
+            logger.debug("%s Now linklink-ing %s #%i",
+                         self._log_prefix,
+                         self.multiworld.get_player_name(player_id),
+                         player_id + 1)
 
             all_linklink_game_item_names = \
                 self.linklink.get_all_game_items(game_name)
@@ -615,7 +619,6 @@ class LinkLink(World):
             for link_item_name, item_info in sorted(
                 self.linklink.items.items(),
                     key=lambda x: (-x[1].priority, x[0])):
-                item_info = self.linklink.items[link_item_name]
                 if game_name not in item_info.games or item_info.disabled:
                     continue
                 taken_items[link_item_name] = worker.take_items_for(
@@ -630,42 +633,43 @@ class LinkLink(World):
                     assert not item.is_event
                     assert item.player == player_id
                     if self._add_game_item(linklink_item_name,
-                                           i + 1, item) is None \
-                            and not failed_to_add:
+                                           i + 1, item) is None:
                         failed_to_add = True  # Suppress message
-                        logger.info(
-                            f"{self._log_prefix} Too few locations_per_item "
-                            f"for {i + 1}x {linklink_item_name} to add {item},"
-                            " ignoring excess item. "
-                            "Increase locations_per_item to fix this."
-                        )
+                        if not failed_to_add:
+                            logger.info(
+                                "%s Too few locations_per_item for"
+                                "%ix %s to add %r, ignoring excess item.",
+                                self._log_prefix,
+                                i + 1, linklink_item_name, item)
                         help_too_few_locations_per_item.add(linklink_item_name)
                     else:
                         logger.debug(
-                            f"{self._log_prefix} Replacing {pool_index=} "
-                            f"item={self.multiworld.itempool[pool_index]} "
-                            "with a Nothing placeholder item")
+                            "%s Replacing pool[%i]=%r with a placeholder item",
+                            self._log_prefix,
+                            pool_index, self.multiworld.itempool[pool_index])
                         num_taken[item.player] += 1
                         filler_indicies.append(pool_index)
                         self.multiworld.itempool[pool_index] = \
-                            self.create_nothing_item()
+                            self.create_placeholder_item()
 
                     help_few_lpi_max[linklink_item_name][i] += 1
 
-            logger.debug(f"{self._log_prefix} Taken items for #{player_id} "
-                         f"{self.multiworld.get_player_name(player_id)}: "
-                         + str(taken_items))
+            logger.debug("%s Taken items for %s #%i: %r",
+                         self._log_prefix,
+                         self.multiworld.get_player_name(player_id),
+                         player_id + 1,
+                         taken_items)
 
         if not self._specialised:
             self._fixup_datapackage()
 
         for linklink_item in sorted(help_too_few_locations_per_item):
-            logger.info(f"{self._log_prefix} For {linklink_item} try "
-                        "increasing to locations_per_item: "
-                        f"{max(help_few_lpi_max[linklink_item])}")
+            logger.info("%s For %s try increasing to locations_per_item: %i",
+                        self._log_prefix,
+                        linklink_item,
+                        max(help_few_lpi_max[linklink_item]))
 
         items_to_create: list[LinkLinkItem] = []
-        num_items_taken = 0
         for item_name, regions in self.item_regions.items():
             regions[:] = [region for region in regions if region.locations]
             if regions:
@@ -673,8 +677,6 @@ class LinkLink(World):
                 self.root_region.connect(regions[0],
                                          f"1x {item_name}",
                                          Has(item_name, 1))
-                num_items_taken += sum(len(region.locations)
-                                       for region in regions)
             for i, pair_regions in enumerate(itertools.pairwise(regions), 2):
                 left, right = pair_regions
                 left.connect(right, f"{i}x {item_name}", Has(item_name, i))
@@ -688,21 +690,15 @@ class LinkLink(World):
 
         for linklink_item in items_to_create:
             pool_index = filler_indicies.pop()
-            if __debug__:
-                item = self.multiworld.itempool[pool_index]
-                assert item.player == self.player \
-                    and not item.is_event \
-                    and item.name == "Nothing"
+            assert self._is_placeholder_item(
+                self.multiworld.itempool[pool_index])
             self.multiworld.itempool[pool_index] = linklink_item
 
-        logger.debug(f"{self._log_prefix} Filler weights: %s", num_taken)
+        logger.debug("%s Filler weights: %s", self._log_prefix, num_taken)
         filler_players, filler_weights = zip(*num_taken.items())
         for pool_index in filler_indicies:
-            if __debug__:
-                item = self.multiworld.itempool[pool_index]
-                assert item.player == self.player \
-                    and not item.is_event \
-                    and item.name == "Nothing"
+            assert self._is_placeholder_item(
+                self.multiworld.itempool[pool_index])
             try:
                 player_id = self.random.choices(filler_players,
                                                 weights=filler_weights)[0]
@@ -711,15 +707,15 @@ class LinkLink(World):
             item = self._get_game_filler_item(player_id)
             if item is not None:
                 logger.debug(
-                    f"{self._log_prefix} Replacing {pool_index=} "
-                    f"placeholder item={self.multiworld.itempool[pool_index]} "
-                    f"with a filler item: {item}")
+                    "%s Replacing pool[%i]=%r with game filler item: %r",
+                    self._log_prefix,
+                    pool_index, self.multiworld.itempool[pool_index], item)
                 self.multiworld.itempool[pool_index] = item
             else:
                 logger.debug(
-                    f"{self._log_prefix} Replacing {pool_index=} "
-                    f"placeholder item={self.multiworld.itempool[pool_index]} "
-                    f"with a filler item FAILED")
+                    "%s Replacing pool[%i]=%r with game filler item FAILED",
+                    self._log_prefix,
+                    pool_index, self.multiworld.itempool[pool_index])
 
     def fill_slot_data(self) -> dict[str, Any]:
         linklink_ids: dict[int, list[list[int]]] = {}
