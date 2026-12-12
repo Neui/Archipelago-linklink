@@ -545,8 +545,9 @@ class LinkLink(World):
         elif compat.game_has_unsafe_get_filler_item_name(player_world.game):
             item_name = compat.roll_unsafe_filler_item_name(
                 player_world.game, self.random)
-        elif player_world.get_filler_item_name == World.get_filler_item_name:
-            # The default impementaton uses any item, which is usually what
+        elif player_world.__class__.get_filler_item_name == \
+                World.get_filler_item_name:
+            # The default implementation uses any item, which is usually what
             # is not expected, so just use "our" filler.
             return None
         else:
