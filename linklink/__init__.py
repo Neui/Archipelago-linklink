@@ -164,11 +164,16 @@ class LinkLink(World):
     def _add_item_to_datapackage(cls, item_name: str,
                                  groups: list[str] = []) -> int:
         assert cls.is_linklink is True
-        assert item_name not in cls.item_name_to_id
-        cls.item_name_to_id[item_name] = cls._new_item_id
-        cls._new_item_id += 1
+        if item_name not in cls.item_name_to_id:
+            cls.item_name_to_id[item_name] = cls._new_item_id
+            cls._new_item_id += 1
         for group in groups:
             try:
+                if type(cls.item_name_groups[group]) is frozenset:
+                    # This can happen with 2 LinkLink slots, one of them
+                    # already executed datapackage fixup which froze this set
+                    cls.item_name_groups[group] = \
+                        set(cls.item_name_groups[group])
                 cls.item_name_groups[group].add(item_name)
             except KeyError:
                 cls.item_name_groups[group] = {item_name}
@@ -178,11 +183,16 @@ class LinkLink(World):
     def _add_location_to_datapackage(cls, location_name: str,
                                      groups: list[str] = []) -> int:
         assert cls.is_linklink is True
-        assert location_name not in cls.location_name_to_id
-        cls.location_name_to_id[location_name] = cls._new_location_id
-        cls._new_location_id += 1
+        if location_name not in cls.location_name_to_id:
+            cls.location_name_to_id[location_name] = cls._new_location_id
+            cls._new_location_id += 1
         for group in groups:
             try:
+                if type(cls.location_name_groups[group]) is frozenset:
+                    # This can happen with 2 LinkLink slots, one of them
+                    # already executed datapackage fixup which froze this set
+                    cls.location_name_groups[group] = \
+                        set(cls.location_name_groups[group])
                 cls.location_name_groups[group].add(location_name)
             except KeyError:
                 cls.location_name_groups[group] = {location_name}
