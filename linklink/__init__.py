@@ -744,9 +744,11 @@ class LinkLink(World):
                 self.multiworld.itempool[pool_index] = item
             else:
                 logger.debug(
-                    "%s Replacing pool[%i]=%r with game filler item FAILED",
+                    "%s Replacing pool[%i]=%r with game filler item FAILED "
+                    "(Player %s)",
                     self._log_prefix,
-                    pool_index, self.multiworld.itempool[pool_index])
+                    pool_index, self.multiworld.itempool[pool_index],
+                    player_id + 1)
 
     def fill_slot_data(self) -> dict[str, Any]:
         linklink_ids: dict[int, list[list[int]]] = {}
