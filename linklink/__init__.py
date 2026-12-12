@@ -358,7 +358,7 @@ class LinkLink(World):
                 if unknown is None:
                     name, pct = _get_possible_text(game_name, all_game_names)
                     maybe = ""
-                    if pct >= 60:
+                    if pct >= 70:
                         maybe = f"; Maybe {name!r} ({pct}% sure)?"
                     logger.info("%s Could not verify for unknown items "
                                 "for unknown game %r%s",
@@ -371,7 +371,7 @@ class LinkLink(World):
                     all_items = _get_all_item_and_group_names(game_name)
                     for item_name in unknown:
                         name, pct = _get_possible_text(item_name, all_items)
-                        if pct < 60:
+                        if pct < 70:
                             continue
                         logger.info("%s For %r: maybe %r (%i%% sure)?",
                                     self._log_prefix, item_name, name, pct)
