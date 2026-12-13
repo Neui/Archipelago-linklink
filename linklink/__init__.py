@@ -24,8 +24,10 @@ logger = logging.getLogger("LinkLink")
 
 if specialised.is_specialised:
     game_name = f"LinkLink: {specialised.linklink.game_name}"
+    icon_name = f"linklink_{specialised.linklink.game_name}_icon"
 else:
     game_name = "LinkLink"
+    icon_name = "linklink_icon"
 
 
 def launch_client(*args) -> None:
@@ -34,11 +36,11 @@ def launch_client(*args) -> None:
     launch(client.launch, name=f"{game_name} Client", args=args)
 
 
-icon_paths["linklink_icon"] = f"ap:{__name__}/icon.png"
+icon_paths[icon_name] = f"ap:{__name__}/icon.png"
 components.append(Component(
     f"{game_name} Client", func=launch_client,
     component_type=Type.CLIENT, supports_uri=True, game_name=game_name,
-    icon="linklink_icon",
+    icon=icon_name,
     description=(
         f"Cross-game item link client for the specialized {game_name}"
         if specialised.is_specialised else
