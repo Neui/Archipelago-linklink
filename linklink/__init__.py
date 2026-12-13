@@ -42,10 +42,10 @@ components.append(Component(
     component_type=Type.CLIENT, supports_uri=True, game_name=game_name,
     icon=icon_name,
     description=(
-        f"Cross-game item link client for the specialized {game_name}"
+        f"Cross-game item link client for the specialised {game_name}"
         if specialised.is_specialised else
         f"Cross-game item link client for generic {game_name} and "
-        "compatible specialized ones"
+        "compatible specialised ones"
     )
 ))
 
@@ -126,7 +126,7 @@ class LinkLink(World):
 
     is_linklink: bool | str = specialised.linklink.game_name \
         if specialised.is_specialised else True
-    """Used by linklink to detect specialized LinkLink worlds."""
+    """Used by linklink to detect specialised LinkLink worlds."""
 
     options_dataclass = world_options.LinkLinkOptions
     options: world_options.LinkLinkOptions
