@@ -38,7 +38,13 @@ icon_paths["linklink_icon"] = f"ap:{__name__}/icon.png"
 components.append(Component(
     f"{game_name} Client", func=launch_client,
     component_type=Type.CLIENT, supports_uri=True, game_name=game_name,
-    icon="linklink_icon"
+    icon="linklink_icon",
+    description=(
+        f"Cross-game item link client for the specialized {game_name}"
+        if specialised.is_specialised else
+        f"Cross-game item link client for generic {game_name} and "
+        "compatible specialized ones"
+    )
 ))
 
 
